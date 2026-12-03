@@ -1,8 +1,6 @@
-"""Page 3: Manual Job Advertisement Analysis with feature-level explanations."""
+"""Recruitment security scanner for manual job advertisement assessment."""
 
 from __future__ import annotations
-
-from typing import Any
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -10,222 +8,91 @@ import streamlit as st
 
 from src.config import FRAUD_MODEL_PATH
 from src.fraud_detection.explainer import explain_prediction
-from src.fraud_detection.model import load_fraud_model
 from src.ranking.trust_ranker import assess_risk_status
 from src.recommendation.embedder import build_job_semantic_text, compute_cosine_scores, encode_texts
 from src.recommendation.skills import compare_skills, extract_skills
+from src.ui.components import render_page_header, render_skill_pills
+from src.ui.resources import get_fraud_model
 from src.ui.state import render_epistemic_disclaimer
+from src.ui.theme import PALETTE, apply_plotly_theme
+
+_LEGIT_EXAMPLE = {"title":"Senior Python Backend Engineer", "location":"US, NY, New York", "company_profile":"Established B2B cloud software provider founded in 2016 with 250 engineers building enterprise data infrastructure.", "description":"Join our platform engineering team to design and maintain scalable Python microservices, REST APIs, and PostgreSQL data pipelines.", "requirements":"4+ years of experience with Python, FastAPI or Django, PostgreSQL, Docker, automated unit testing with Pytest, and CI/CD.", "benefits":"Medical, dental, vision insurance, 401k match, and annual learning stipend.", "salary_range":"130000-155000", "telecommuting":False, "has_company_logo":True, "has_questions":True}
+_SUSPICIOUS_EXAMPLE = {"title":"Urgent Work From Home Data Entry & Payment Assistant", "location":"US, FL", "company_profile":"", "description":"Immediate start! Work from home 2 hours per day and earn $1500 weekly cash fast! No experience or interview required. Reply with full bank details and wire transfer confirmation to begin training today.", "requirements":"Must have active checking account and personal email for instant payouts.", "benefits":"Weekly cash bonus, easy money, work from home.", "salary_range":"", "telecommuting":True, "has_company_logo":False, "has_questions":False}
 
 
-@st.cache_resource(show_spinner="Loading fraud detection pipeline...")
-def _get_fraud_model() -> Any:
-    return load_fraud_model(FRAUD_MODEL_PATH)
-
-
-_LEGIT_EXAMPLE = {
-    "title": "Senior Python Backend Engineer",
-    "location": "US, NY, New York",
-    "company_profile": (
-        "Established B2B cloud software provider founded in 2016 with 250 engineers "
-        "building enterprise data infrastructure."
-    ),
-    "description": (
-        "Join our platform engineering team to design and maintain scalable Python "
-        "microservices, REST APIs, and PostgreSQL data pipelines."
-    ),
-    "requirements": (
-        "4+ years of experience with Python, FastAPI or Django, PostgreSQL, Docker, "
-        "automated unit testing with Pytest, and CI/CD."
-    ),
-    "benefits": "Medical, dental, vision insurance, 401k match, and annual learning stipend.",
-    "salary_range": "130000-155000",
-    "telecommuting": False,
-    "has_company_logo": True,
-    "has_questions": True,
-}
-
-_SUSPICIOUS_EXAMPLE = {
-    "title": "Urgent Work From Home Data Entry & Payment Assistant",
-    "location": "US, FL",
-    "company_profile": "",
-    "description": (
-        "Immediate start! Work from home 2 hours per day and earn $1500 weekly cash fast! "
-        "No experience or interview required. Reply with full bank details and wire transfer "
-        "confirmation to begin training today."
-    ),
-    "requirements": "Must have active checking account and personal email for instant payouts.",
-    "benefits": "Weekly cash bonus, easy money, work from home.",
-    "salary_range": "",
-    "telecommuting": True,
-    "has_company_logo": False,
-    "has_questions": False,
-}
+def _apply_preset(values: dict[str, object]) -> None:
+    for key, value in values.items():
+        st.session_state[f"manual_{key}"] = value
 
 
 def render_manual_analysis_page() -> None:
-    """Render the Manual Job Advertisement Analysis page."""
-    st.header("Manual Job Advertisement Analysis")
+    render_page_header("VERIFICATION", "Know the risks before you apply.", "Assess a job advertisement using the saved recruitment risk model.")
     render_epistemic_disclaimer()
-
     if not FRAUD_MODEL_PATH.exists():
-        st.error("Trained fraud model not found. Run `scripts/train_fraud_model.py` first.")
+        st.error("Trained fraud model not found. Build the project model artifact first.")
         return
-
-    fraud_model = _get_fraud_model()
-
-    # Preset buttons for academic demonstrations
-    p1, p2 = st.columns(2)
-    if p1.button("Load Typical Legitimate Example", use_container_width=True):
-        for k, v in _LEGIT_EXAMPLE.items():
-            st.session_state[f"manual_{k}"] = v
-    if p2.button("Load High-Risk Pattern Example", use_container_width=True):
-        for k, v in _SUSPICIOUS_EXAMPLE.items():
-            st.session_state[f"manual_{k}"] = v
-
+    model = get_fraud_model()
+    st.markdown("**Load a sample advertisement**")
+    p1, p2, _ = st.columns([1, 1, 2])
+    p1.button("Typical listing", key="preset_legit", on_click=_apply_preset, args=(_LEGIT_EXAMPLE,))
+    p2.button("High-risk pattern", key="preset_risk", on_click=_apply_preset, args=(_SUSPICIOUS_EXAMPLE,))
     with st.form("manual_job_form"):
-        title = st.text_input(
-            "Job Title", value=st.session_state.get("manual_title", _LEGIT_EXAMPLE["title"])
-        )
-        col_loc, col_sal = st.columns(2)
-        location = col_loc.text_input(
-            "Location", value=st.session_state.get("manual_location", _LEGIT_EXAMPLE["location"])
-        )
-        salary_range = col_sal.text_input(
-            "Salary Range (optional)",
-            value=st.session_state.get("manual_salary_range", _LEGIT_EXAMPLE["salary_range"]),
-        )
-        company_profile = st.text_area(
-            "Company Profile",
-            value=st.session_state.get("manual_company_profile", _LEGIT_EXAMPLE["company_profile"]),
-            height=90,
-        )
-        description = st.text_area(
-            "Job Description",
-            value=st.session_state.get("manual_description", _LEGIT_EXAMPLE["description"]),
-            height=130,
-        )
-        requirements = st.text_area(
-            "Requirements",
-            value=st.session_state.get("manual_requirements", _LEGIT_EXAMPLE["requirements"]),
-            height=100,
-        )
-        benefits = st.text_area(
-            "Benefits",
-            value=st.session_state.get("manual_benefits", _LEGIT_EXAMPLE["benefits"]),
-            height=80,
-        )
-
-        m1, m2, m3 = st.columns(3)
-        has_company_logo = m1.checkbox(
-            "Company Logo Present",
-            value=bool(st.session_state.get("manual_has_company_logo", True)),
-        )
-        telecommuting = m2.checkbox(
-            "Telecommuting / Remote Flag",
-            value=bool(st.session_state.get("manual_telecommuting", False)),
-        )
-        has_questions = m3.checkbox(
-            "Screening Questions Present",
-            value=bool(st.session_state.get("manual_has_questions", True)),
-        )
-
-        submitted = st.form_submit_button("Analyze Job Advertisement", type="primary")
-
-    if not submitted:
+        title = st.text_input("Job title", key="manual_title")
+        description = st.text_area("Job description", key="manual_description", height=150)
+        with st.expander("Company, requirements and posting details"):
+            location = st.text_input("Location", key="manual_location")
+            salary_range = st.text_input("Salary range", key="manual_salary_range")
+            company_profile = st.text_area("Company profile", key="manual_company_profile", height=90)
+            requirements = st.text_area("Requirements", key="manual_requirements", height=90)
+            benefits = st.text_area("Benefits", key="manual_benefits", height=80)
+            c1, c2, c3 = st.columns(3)
+            logo = c1.checkbox("Company logo present", key="manual_has_company_logo")
+            remote = c2.checkbox("Telecommuting", key="manual_telecommuting")
+            questions = c3.checkbox("Screening questions", key="manual_has_questions")
+        submitted = st.form_submit_button("Analyze Job", type="primary", icon=":material/search:", width="stretch")
+    if submitted:
+        posting = {"title":title,"location":location,"salary_range":salary_range,"company_profile":company_profile,"description":description,"requirements":requirements,"benefits":benefits,"telecommuting":int(remote),"has_company_logo":int(logo),"has_questions":int(questions)}
+        explanation = explain_prediction(model, posting, top_k=10)
+        st.session_state["manual_analysis_result"] = {"posting":posting,"explanation":explanation}
+    result = st.session_state.get("manual_analysis_result")
+    if not result:
         return
-
-    posting = {
-        "title": title,
-        "location": location,
-        "salary_range": salary_range,
-        "company_profile": company_profile,
-        "description": description,
-        "requirements": requirements,
-        "benefits": benefits,
-        "telecommuting": int(telecommuting),
-        "has_company_logo": int(has_company_logo),
-        "has_questions": int(has_questions),
-    }
-
-    explanation = explain_prediction(fraud_model, posting, top_k=10)
+    posting, explanation = result["posting"], result["explanation"]
     prob = explanation["fraud_probability"]
-    tier, verify_flag, notice = assess_risk_status(prob)
-
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Predicted Fraud Risk", f"{prob:.1%}")
-    c2.metric("Legitimate Probability", f"{explanation['legitimate_probability']:.1%}")
-    c3.metric("Predicted Risk Tier", tier)
-    c4.metric("Total Log-Odds (z)", f"{explanation['total_logit']:+.3f}")
-
-    if verify_flag:
-        st.error(notice)
-    elif tier == "Moderate Risk":
-        st.warning(notice)
-    else:
-        st.success(notice)
-
-    # Feature-level contribution bar chart
-    st.subheader("Feature-Level Log-Odds Explanations")
-    st.caption(
-        f"Logistic Regression decomposes the prediction as: "
-        f"log-odds z = intercept ({explanation['intercept']:+.3f}) + sum(w_j × x_j) = {explanation['total_logit']:+.3f}. "
-        f"Positive bars push toward Fraud; negative bars push toward Legitimate."
-    )
-
-    combined_drivers = explanation["top_fraud_drivers"] + list(
-        reversed(explanation["top_legitimate_drivers"])
-    )
-    if combined_drivers:
-        df_drv = pd.DataFrame(combined_drivers).sort_values("contribution")
-        colors = ["#2ca02c" if val < 0 else "#d62728" for val in df_drv["contribution"]]
-        fig = go.Figure(
-            go.Bar(
-                x=df_drv["contribution"],
-                y=df_drv["feature"],
-                orientation="h",
-                marker_color=colors,
-                text=[f"{v:+.3f}" for v in df_drv["contribution"]],
-                textposition="outside",
-            )
-        )
-        fig.update_layout(
-            title="Top Feature Contributions to Fraud Log-Odds",
-            xaxis_title="Log-Odds Contribution (w_j × x_j)",
-            yaxis_title="Feature",
-            height=max(360, len(df_drv) * 28),
-        )
-        st.plotly_chart(fig, use_container_width=True)
-
-        t1, t2 = st.columns(2)
-        with t1:
-            st.markdown("**Top Fraud-Risk Drivers (+)**")
-            st.dataframe(
-                pd.DataFrame(explanation["top_fraud_drivers"]),
-                use_container_width=True,
-                hide_index=True,
-            )
-        with t2:
-            st.markdown("**Top Legitimacy Drivers (-)**")
-            st.dataframe(
-                pd.DataFrame(explanation["top_legitimate_drivers"]),
-                use_container_width=True,
-                hide_index=True,
-            )
-
-    # Optional: if user has a résumé loaded, also show semantic fit & skill gap
+    tier, verify, notice = assess_risk_status(prob)
+    st.divider()
+    st.subheader("Risk assessment")
+    color = PALETTE["risk_high"] if tier == "High Risk" else PALETTE["amber"] if tier == "Moderate Risk" else PALETTE["risk_low"]
+    gauge = go.Figure(go.Indicator(mode="gauge+number", value=prob * 100, number={"suffix":"%", "font":{"size":44,"color":color}}, title={"text":f"{tier} · {('Verify independently' if verify else 'Review the posting carefully') if tier != 'Low Risk' else 'No elevated signal detected'}"}, gauge={"axis":{"range":[0,100],"ticksuffix":"%"},"bar":{"color":color},"bgcolor":"white","borderwidth":0,"steps":[{"range":[0,35],"color":"#ECFDF5"},{"range":[35,65],"color":"#FFFBEB"},{"range":[65,100],"color":"#FEF2F2"}] }))
+    gauge.update_layout(height=260, margin={"l":24,"r":24,"t":48,"b":10})
+    st.plotly_chart(apply_plotly_theme(gauge, height=260, show_legend=False, show_ygrid=False), width="stretch", config={"displayModeBar":False})
+    st.info(notice)
+    st.caption("Prediction from historical patterns; this is not a verified fraud finding.")
+    drivers = explanation["top_fraud_drivers"] + list(reversed(explanation["top_legitimate_drivers"]))
+    if drivers:
+        df = pd.DataFrame(drivers).sort_values("contribution")
+        fig = go.Figure(go.Bar(x=df.contribution, y=df.feature, orientation="h", marker_color=[PALETTE["risk_low"] if v < 0 else PALETTE["risk_high"] for v in df.contribution], hovertemplate="%{y}<br>Contribution: %{x:.3f}<extra></extra>"))
+        fig.update_layout(xaxis_title="Log-odds contribution", yaxis_title="Feature")
+        st.subheader("What influenced the prediction")
+        st.plotly_chart(apply_plotly_theme(fig, height=max(300, len(df)*28)), width="stretch")
+        positive, negative = st.columns(2)
+        with positive:
+            st.markdown("**Factors increasing predicted risk**")
+            st.write(" · ".join(x["feature"] for x in explanation["top_fraud_drivers"]) or "No positive contributions surfaced.")
+        with negative:
+            st.markdown("**Factors decreasing predicted risk**")
+            st.write(" · ".join(x["feature"] for x in explanation["top_legitimate_drivers"]) or "No negative contributions surfaced.")
+    with st.expander("Advanced explanation: feature contributions and model quantities"):
+        st.caption(f"Intercept {explanation['intercept']:+.3f} · total log-odds {explanation['total_logit']:+.3f} · legitimate probability {explanation['legitimate_probability']:.1%}")
+        st.dataframe(pd.DataFrame(drivers), width="stretch", hide_index=True)
     if st.session_state.get("resume_text"):
-        st.subheader("Fit Against Loaded Résumé")
-        job_sem_text = build_job_semantic_text(posting)
-        embs = encode_texts([st.session_state["resume_text"], job_sem_text], normalize=True)
-        sim = float(compute_cosine_scores(embs[0], embs[1:2])[0])
-        job_skills = extract_skills(job_sem_text)
-        comp = compare_skills(st.session_state["resume_skills"], job_skills)
-
-        r1, r2, r3 = st.columns(3)
-        r1.metric("Semantic Cosine Similarity", f"{sim:.3f}")
-        r2.metric("Matched Skills", comp["matched_count"])
-        r3.metric("Missing Skills (Gap)", comp["missing_count"])
-        st.markdown(
-            f"**Matched:** {', '.join(comp['matched_skills']) or 'None'} | "
-            f"**Missing:** {', '.join(comp['missing_skills']) or 'None'}"
-        )
+        with st.expander("Candidate relevance and detected skills"):
+            text = build_job_semantic_text(posting)
+            embeddings = encode_texts([st.session_state["resume_text"], text], normalize=True)
+            similarity = float(compute_cosine_scores(embeddings[0], embeddings[1:2])[0])
+            comp = compare_skills(st.session_state["resume_skills"], extract_skills(text))
+            st.metric("Semantic similarity", f"{similarity:.3f}")
+            st.markdown("**Matched**")
+            render_skill_pills(comp["matched_skills"], "matched")
+            st.markdown("**Not detected in resume**")
+            render_skill_pills(comp["missing_skills"], "missing")

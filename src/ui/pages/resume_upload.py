@@ -1,103 +1,53 @@
-"""Page 1: Résumé Upload & Skill Extraction (in-memory via PyMuPDF)."""
+"""Candidate profile and in-memory resume workspace."""
 
 from __future__ import annotations
 
 import streamlit as st
 
 from src.recommendation.pdf_parser import extract_text_from_pdf_bytes
-from src.recommendation.skills import extract_skills, extract_skills_with_categories
-from src.ui.state import SAMPLE_ANONYMOUS_RESUME, clear_resume_session
-
-
-def _store_parsed_resume(text: str, page_count: int, word_count: int, char_count: int) -> None:
-    """Store parsed résumé details strictly in ephemeral Streamlit session state."""
-    skills = extract_skills(text)
-    categorized = extract_skills_with_categories(text)
-    st.session_state["resume_text"] = text
-    st.session_state["resume_stats"] = {
-        "page_count": page_count,
-        "word_count": word_count,
-        "char_count": char_count,
-    }
-    st.session_state["resume_skills"] = skills
-    st.session_state["resume_skill_categories"] = categorized
-    # Reset cached recommendations when résumé changes
-    st.session_state["recommendations_df"] = None
+from src.ui.components import render_page_header, render_skill_pills
+from src.ui.navigation import set_active_page
+from src.ui.state import SAMPLE_ANONYMOUS_RESUME, store_parsed_resume
 
 
 def render_resume_upload_page() -> None:
-    """Render the Résumé Upload & Profile Extraction page."""
-    st.header("Résumé Upload & Skill Extraction")
-    st.markdown(
-        "Upload a **PDF résumé** to extract text strictly in memory using **PyMuPDF** "
-        "and identify technical skills against the curated skill vocabulary."
-    )
-
-    col_up, col_demo = st.columns([2, 1])
-    with col_up:
-        uploaded_file = st.file_uploader(
-            "Upload PDF Résumé (processed in memory only)",
-            type=["pdf"],
-            help="File bytes are read directly into RAM and never written to disk.",
-        )
-    with col_demo:
-        st.markdown("##### Quick Demo Option")
-        if st.button("Load Anonymous Sample Résumé", use_container_width=True):
-            _store_parsed_resume(
-                SAMPLE_ANONYMOUS_RESUME,
-                page_count=1,
-                word_count=len(SAMPLE_ANONYMOUS_RESUME.split()),
-                char_count=len(SAMPLE_ANONYMOUS_RESUME),
-            )
-            st.success("Loaded anonymous sample résumé into session memory.")
-
-    if uploaded_file is not None:
+    render_page_header("CAREER JOURNEY / 01", "Your Profile", "Build a private, in-memory skills profile from a resume PDF.")
+    uploaded = st.file_uploader("Upload a PDF resume", type=["pdf"], help="Read in memory; never saved to disk.", key="profile_pdf")
+    upload_signature = (uploaded.name, getattr(uploaded, "size", None)) if uploaded is not None else None
+    if uploaded is not None and st.session_state.get("profile_upload_signature") != upload_signature:
         try:
-            parsed = extract_text_from_pdf_bytes(uploaded_file.getvalue())
-            _store_parsed_resume(
-                parsed.text,
-                page_count=parsed.page_count,
-                word_count=parsed.word_count,
-                char_count=parsed.char_count,
-            )
-            st.success(
-                f"Extracted {parsed.word_count:,} words across {parsed.page_count} page(s) in memory."
-            )
+            parsed = extract_text_from_pdf_bytes(uploaded.getvalue())
+            store_parsed_resume(parsed.text, parsed.page_count, parsed.word_count, parsed.char_count, uploaded.name)
+            st.session_state["profile_upload_signature"] = upload_signature
         except ValueError as exc:
             st.error(f"Could not parse PDF: {exc}")
-
     if not st.session_state.get("resume_text"):
-        st.info("Upload a PDF résumé or load the anonymous sample résumé to begin.")
+        st.markdown('<div class="cs-card"><strong>Your resume stays in session memory</strong><br><span class="cs-muted">Upload a PDF above or use the anonymous sample to explore the workflow.</span></div>', unsafe_allow_html=True)
+        if st.button("Load anonymous sample resume", icon=":material/description:", key="profile_sample"):
+            text = SAMPLE_ANONYMOUS_RESUME
+            store_parsed_resume(text, 1, len(text.split()), len(text), "Anonymous sample resume")
+            st.session_state["profile_upload_signature"] = None
+            st.rerun()
         return
 
-    stats = st.session_state["resume_stats"]
-    skills = st.session_state["resume_skills"]
-    categorized = st.session_state["resume_skill_categories"]
-
-    m1, m2, m3, m4 = st.columns(4)
-    m1.metric("Pages", stats["page_count"])
-    m2.metric("Words", f"{stats['word_count']:,}")
-    m3.metric("Characters", f"{stats['char_count']:,}")
-    m4.metric("Skills Detected", len(skills))
-
-    st.subheader("Extracted Technical Skills by Category")
-    if categorized:
-        cols = st.columns(min(3, len(categorized)))
-        for idx, (category, cat_skills) in enumerate(categorized.items()):
-            with cols[idx % len(cols)]:
+    stats = st.session_state.get("resume_stats") or {}
+    skills = st.session_state.get("resume_skills") or []
+    cats = st.session_state.get("resume_skill_categories") or {}
+    left, right = st.columns([1.3, 2], gap="large")
+    with left:
+        st.markdown('<div class="cs-card"><div class="cs-eyebrow">DOCUMENT IN SESSION</div><h3>Resume profile</h3></div>', unsafe_allow_html=True)
+        st.caption(stats.get("source_name", "Uploaded PDF"))
+        st.caption(f"{stats.get('page_count', 0)} pages · {stats.get('word_count', 0):,} words · {stats.get('char_count', 0):,} characters")
+        st.metric("Detected skills", len(skills))
+        st.info("Resume text is held in session memory and is not written to disk.")
+    with right:
+        st.subheader("Extracted skills")
+        if cats:
+            for category, values in cats.items():
                 st.markdown(f"**{category}**")
-                st.write(", ".join(f"`{s}`" for s in cat_skills))
-    else:
-        st.warning("No technical skills from the curated vocabulary were detected.")
-
-    with st.expander("Preview Extracted Résumé Text (Session Only)"):
-        st.text_area(
-            "Extracted text",
-            value=st.session_state["resume_text"],
-            height=240,
-            disabled=True,
-            label_visibility="collapsed",
-        )
-        if st.button("Erase Résumé Text from Session"):
-            clear_resume_session()
-            st.rerun()
+                render_skill_pills(list(values), "accent")
+        else:
+            st.caption("No skills from the current vocabulary were detected.")
+    with st.expander("View extracted resume text"):
+        st.text_area("Extracted resume text", value=st.session_state["resume_text"], height=220, disabled=True, label_visibility="collapsed", key="profile_text_preview")
+    st.button("Discover matching jobs", type="primary", icon=":material/arrow_forward:", on_click=set_active_page, args=("discover",), key="profile_discover")
