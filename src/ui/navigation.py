@@ -92,14 +92,16 @@ def _render_sidebar_privacy_footer() -> None:
         unsafe_allow_html=True,
     )
     if has_resume:
-        st.sidebar.button(
-            "Clear Resume",
-            key="sidebar_clear_resume_btn",
-            icon=":material/delete_outline:",
-            type="secondary",
-            on_click=clear_resume_session,
-            help="Clear the resume and dependent candidate data from this session.",
-        )
+        with st.sidebar.container(key="sidebar_clear_resume"):
+            st.button(
+                "Clear Resume",
+                key="sidebar_clear_resume_btn",
+                icon=":material/delete_outline:",
+                type="secondary",
+                on_click=clear_resume_session,
+                help="Clear the resume and dependent candidate data from this session.",
+                width="stretch",
+            )
 
 
 def render_sidebar() -> str:

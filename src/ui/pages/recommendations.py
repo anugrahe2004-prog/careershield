@@ -70,36 +70,85 @@ def render_recommendations_page() -> None:
     if view == "Detailed Comparison":
         st.subheader("Compare recommendations")
         essential = ["trust_rank", "title", "location", "normalized_relevance", "fraud_risk", "risk_tier", "verification_flag"]
-        labels = {"trust_rank":"Trust rank", "title":"Job title", "location":"Location", "normalized_relevance":"Profile relevance", "fraud_risk":"Predicted risk", "risk_tier":"Risk tier", "verification_flag":"Verify independently"}
+        labels = {"trust_rank":"Trust rank", "title":"Job title", "location":"Location", "normalized_relevance":"Profile relevance", "fraud_risk":"Predicted risk", "risk_tier":"Risk tier", "verification_flag":"Verification guidance"}
         table = shown[[c for c in essential if c in shown]].rename(columns=labels)
+        if "Verification guidance" in table:
+            table["Verification guidance"] = table["Verification guidance"].map(
+                lambda flagged: "Recommended" if bool(flagged) else "Not flagged"
+            )
         st.dataframe(table, width="stretch", hide_index=True, column_config={"Profile relevance": st.column_config.NumberColumn(format="%.0%%"), "Predicted risk": st.column_config.NumberColumn(format="%.1%%")})
         with st.expander("Technical ranking columns"):
             rest = [c for c in ["relevance_rank", "rank_shift", "cosine_similarity", "trust_score"] if c in shown]
             st.dataframe(shown[["title", *rest]], width="stretch", hide_index=True)
         return
 
-    search_col, page_col = st.columns([2, 1])
-    query = search_col.text_input("Search title, location, or skills", placeholder="e.g. Python, remote, analyst", key="discover_search").strip().lower()
+    query = st.text_input("Search title, location, or skills", placeholder="e.g. Python, remote, analyst", key="discover_search").strip().lower()
+    if st.session_state.get("jobs_page_query") != query:
+        st.session_state["jobs_page_query"] = query
+        st.session_state["jobs_page_num"] = 1
     filtered = shown
     if query:
         mask = filtered.apply(lambda r: query in " ".join(str(r.get(c, "")) for c in ["title", "location", "description", "matched_skills"]).lower(), axis=1)
         filtered = filtered[mask]
     pages = max(1, (len(filtered) + 5) // 6)
-    page = page_col.selectbox("Page", list(range(1, pages + 1)), key=f"jobs_page_{len(filtered)}")
+    page = min(max(1, int(st.session_state.get("jobs_page_num", 1))), pages)
+    st.session_state["jobs_page_num"] = page
     left, right = st.columns([0.92, 1.08], gap="large")
     with left:
         st.caption(f"{len(filtered)} historical records · page {page} of {pages}")
+        st.caption("Fit: green ≥70% · amber 40–69% · red <40%. Risk colors follow the model risk tier.")
         batch = filtered.iloc[(page - 1) * 6:page * 6]
         for _, row in batch.iterrows():
             title = str(row.get("title", "Untitled role"))
             location = str(row.get("location", "") or "")
             risk = float(row.get("fraud_risk", 0))
-            label = f"{title[:46]} · {float(row.get('normalized_relevance', 0)):.0%} fit · {risk:.0%} risk"
+            relevance = float(row.get("normalized_relevance", 0))
+            fit_tone = "good" if relevance >= 0.70 else "caution" if relevance >= 0.40 else "poor"
+            risk_tier = str(row.get("risk_tier", "Moderate Risk"))
+            risk_tone = {
+                "Low Risk": "good",
+                "Moderate Risk": "caution",
+                "High Risk": "poor",
+            }.get(risk_tier, "caution")
+            risk_label = {
+                "Low Risk": "Low",
+                "Moderate Risk": "Moderate",
+                "High Risk": "High",
+            }.get(risk_tier, "Unrated")
             selected = st.session_state.get("selected_job_id") == _job_id(row)
-            if st.button(label, key=f"select_job_{_job_id(row)}", type="primary" if selected else "secondary", width="stretch"):
-                st.session_state["selected_job_id"] = _job_id(row)
-                st.rerun()
-            st.caption(location or "Location not specified")
+            rid = _job_id(row)
+            with st.container(key=f"job_select_card_{rid}", border=True):
+                if st.button(
+                    title,
+                    key=f"select_job_{rid}",
+                    type="primary" if selected else "secondary",
+                    width="stretch",
+                    help="View details for this job record.",
+                ):
+                    st.session_state["selected_job_id"] = rid
+                    st.rerun()
+                st.markdown(
+                    f'<div class="cs-job-score-pair">'
+                    f'<div class="cs-job-score-chip cs-job-score-chip--{fit_tone}">'
+                    f'<span>Profile fit</span><strong>{relevance:.0%}</strong></div>'
+                    f'<div class="cs-job-score-chip cs-job-score-chip--{risk_tone}">'
+                    f'<span>Predicted risk · {risk_label}</span><strong>{risk:.0%}</strong></div>'
+                    f'</div>',
+                    unsafe_allow_html=True,
+                )
+                st.caption(location or "Location not specified")
+        with st.container(key="jobs_pagination"):
+            previous_col, indicator_col, next_col = st.columns([1, 1.15, 1], vertical_alignment="center")
+            with previous_col:
+                if st.button("← Previous", key="jobs_previous_page", disabled=page <= 1, width="stretch"):
+                    st.session_state["jobs_page_num"] = page - 1
+                    st.rerun()
+            with indicator_col:
+                st.markdown(f'<div class="cs-jobs-page-indicator">Page {page} of {pages}</div>', unsafe_allow_html=True)
+            with next_col:
+                if st.button("Next →", key="jobs_next_page", disabled=page >= pages, width="stretch"):
+                    st.session_state["jobs_page_num"] = page + 1
+                    st.rerun()
     selection = filtered[filtered.apply(lambda r: _job_id(r) == st.session_state.get("selected_job_id"), axis=1)]
     if selection.empty:
         selection = shown.iloc[[0]]

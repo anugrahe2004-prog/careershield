@@ -47,7 +47,10 @@ def main() -> None:
     _inject_styles()
 
     active_page = render_sidebar()
-    PAGE_DISPATCH[active_page]()
+    # A page-specific key remounts this content area only when navigating,
+    # enabling a short CSS fade without adding JavaScript or affecting widgets.
+    with st.container(key=f"page-transition-{active_page}"):
+        PAGE_DISPATCH[active_page]()
 
 
 if __name__ == "__main__":

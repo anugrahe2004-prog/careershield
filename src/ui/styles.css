@@ -44,9 +44,10 @@ html, body, [class*="css"], .stApp {
 
 /* Main Content Container */
 .main .block-container {
-    max-width: 1280px;
-    padding: 1.75rem 2.25rem 3rem 2.25rem;
-    font-size: 1.125rem;
+    width: 100%;
+    max-width: 1440px;
+    padding: 1.75rem clamp(1.25rem, 3vw, 2.75rem) 3rem;
+    font-size: 1.2rem;
 }
 
 @media (max-width: 1100px) {
@@ -58,12 +59,23 @@ html, body, [class*="css"], .stApp {
 /* Hide default Streamlit deploy/menu chrome clutter while keeping header toggle */
 #MainMenu { visibility: hidden; }
 footer { visibility: hidden; }
+[data-testid="stDeployButton"] { display: none !important; }
+
+/* Brief navigation-only entrance; respect reduced-motion accessibility settings. */
+@keyframes cs-page-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .main [class*="st-key-page-transition-"] {
+        animation: cs-page-fade-in 180ms ease-out both;
+    }
+}
 
 /* Sidebar navigation: reference-matched navy, teal and connected journey stepper. */
 [data-testid="stSidebar"] {
     background: var(--cs-sidebar-bg);
-    min-width: 290px !important;
-    max-width: 290px !important;
+    /* Leave width and collapsed sizing to Streamlit's responsive layout. */
     border-right: 1px solid var(--cs-sidebar-divider);
 }
 [data-testid="stSidebar"] > div:first-child {
@@ -84,24 +96,25 @@ footer { visibility: hidden; }
     justify-content: center; color: #5EEAD4; flex-shrink: 0;
 }
 .cs-brand-name {
-    font-size: 1.25rem; font-weight: 700; letter-spacing: -.015em;
+    font-size: 1.32rem; font-weight: 700; letter-spacing: -.015em;
     color: var(--cs-sidebar-text) !important; line-height: 1.15;
 }
 .cs-brand-sub {
-    margin: .22rem 0 0 2rem; font-size: .875rem;
+    margin: .25rem 0 0 2rem; font-size: .95rem;
     color: var(--cs-sidebar-muted) !important; line-height: 1.3;
 }
 .cs-nav-group-label {
-    margin: 1.3rem .05rem .48rem;
+    margin: 1.45rem .05rem .62rem;
     color: var(--cs-sidebar-muted) !important;
-    font-size: .79rem; font-weight: 600; letter-spacing: .025em;
+    font-size: .86rem; font-weight: 650; letter-spacing: .035em;
 }
 [data-testid="stSidebar"] .stButton > button {
-    width: 100%; min-height: 46px; padding: .62rem .72rem;
+    width: 100%; min-height: 48px; padding: .68rem .75rem;
     justify-content: flex-start; text-align: left;
     border: 1px solid transparent; border-radius: 8px;
     background: transparent; color: var(--cs-sidebar-text);
-    font-size: .98rem; font-weight: 450;
+    font-size: 1.05rem; font-weight: 450; line-height: 1.25;
+    white-space: normal; overflow-wrap: anywhere;
 }
 [data-testid="stSidebar"] .stButton > button[kind="secondary"] {
     background: transparent; color: var(--cs-sidebar-text);
@@ -263,21 +276,23 @@ footer { visibility: hidden; }
     background-color: var(--cs-bg-card);
     border: 1px solid var(--cs-border);
     border-radius: 12px;
-    padding: 1.25rem 1.35rem;
+    padding: 1.5rem 1.6rem;
     margin-bottom: 1rem;
 }
 
 .cs-engine-card {
     box-sizing: border-box;
-    height: 200px;
     min-height: 200px;
+    height: auto;
+    padding: 1.5rem 1.6rem;
+    overflow-wrap: anywhere;
 }
 
 .cs-card--muted {
     background-color: var(--cs-bg-secondary);
     border: 1px solid var(--cs-border);
     border-radius: 12px;
-    padding: 1.1rem 1.25rem;
+    padding: 1.3rem 1.45rem;
     margin-bottom: 1rem;
 }
 
@@ -437,6 +452,73 @@ footer { visibility: hidden; }
     background-color: #F8FAFF;
 }
 
+/* Selectable job summaries in the Discover Jobs master list. */
+.main [class*="st-key-job_select_card_"] {
+    padding: .75rem .85rem .55rem;
+    margin-bottom: .7rem;
+    border-radius: 12px;
+    background: var(--cs-bg-card);
+}
+.main [class*="st-key-job_select_card_"] .stButton > button {
+    justify-content: flex-start;
+    text-align: left;
+    min-height: 44px;
+    padding: .35rem .45rem;
+    font-size: 1.05rem;
+    line-height: 1.3;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.main [class*="st-key-job_select_card_"] .stButton > button[kind="secondary"] {
+    color: var(--cs-text-primary);
+    border-color: transparent;
+    background: transparent;
+}
+.main [class*="st-key-job_select_card_"] .stButton > button[kind="primary"] {
+    color: #1D4ED8;
+    border-color: #BFDBFE;
+    background: var(--cs-blue-soft);
+}
+.cs-job-score-pair {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin: .25rem 0 .45rem;
+}
+.cs-job-score-chip {
+    display: inline-flex;
+    flex: 1 1 130px;
+    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: .6rem;
+    padding: .38rem .58rem;
+    border: 1px solid var(--cs-border);
+    border-radius: 8px;
+    font-size: .9rem;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+.cs-job-score-chip strong { font-size: 1rem; white-space: nowrap; }
+.cs-job-score-chip--good { color: #065F46; background: var(--cs-green-soft); border-color: var(--cs-green-border); }
+.cs-job-score-chip--caution { color: #92400E; background: var(--cs-amber-soft); border-color: var(--cs-amber-border); }
+.cs-job-score-chip--poor { color: #991B1B; background: var(--cs-red-soft); border-color: var(--cs-red-border); }
+.main [class*="st-key-jobs_pagination"] .stButton > button {
+    min-height: 36px;
+    padding: .35rem .5rem;
+    font-size: .9rem;
+    line-height: 1.2;
+}
+.cs-jobs-page-indicator {
+    padding: .45rem .2rem;
+    color: var(--cs-text-secondary);
+    text-align: center;
+    font-size: .92rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
 .cs-job-title {
     font-size: 1.085rem;
     font-weight: 600;
@@ -499,11 +581,13 @@ footer { visibility: hidden; }
     background-color: var(--cs-bg-card);
     border: 1px solid var(--cs-border);
     border-radius: 12px;
-    padding: 1.15rem 1.2rem;
+    padding: 1.45rem 1.5rem;
     box-sizing: border-box;
-    height: 190px;
-    min-height: 190px;
-    overflow: hidden;
+    height: auto;
+    min-height: 210px;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    line-height: 1.55;
 }
 
 /* Overview journey carousel: move each keyed card-and-action stage explicitly. */
@@ -753,4 +837,195 @@ footer { visibility: hidden; }
 [data-testid="stSidebar"] [class*="sidebar_nav_evaluation"] [data-testid^="stBaseButton"] span {
     color: inherit !important;
     -webkit-text-fill-color: inherit !important;
+}
+
+/* Let the main column use the width Streamlit allocates as the sidebar moves. */
+.main .block-container {
+    width: auto;
+    max-width: 1440px;
+    box-sizing: border-box;
+    padding-inline: clamp(1rem, 3vw, 2.75rem);
+}
+
+.main [data-testid="stHorizontalBlock"],
+.main [data-testid="column"],
+.main [data-testid="stMarkdownContainer"],
+.main [data-testid="stVerticalBlock"],
+.main .cs-card,
+.main .cs-roadmap-card,
+.main .cs-notice {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+.main [data-testid="stMarkdownContainer"] {
+    overflow-wrap: anywhere;
+}
+
+/* Reflow multi-column sections before their contents become cramped. */
+@media (max-width: 1200px) {
+    .main [data-testid="stHorizontalBlock"] {
+        flex-wrap: wrap !important;
+        gap: 1rem !important;
+    }
+    .main [data-testid="stHorizontalBlock"] > [data-testid="column"] {
+        flex: 1 1 320px !important;
+        min-width: min(100%, 320px) !important;
+    }
+    .st-key-overview_journey_cards [data-testid="stHorizontalBlock"] > [data-testid="column"] {
+        flex: 1 1 280px !important;
+        min-width: min(100%, 280px) !important;
+    }
+}
+
+/* Keep the 3D carousel moving on laptop and desktop widths. */
+@media (min-width: 901px) and (max-width: 1200px) {
+    .st-key-overview_journey_cards [data-testid="stHorizontalBlock"] {
+        flex-wrap: nowrap !important;
+    }
+    .st-key-overview_journey_cards [data-testid="stHorizontalBlock"] > [data-testid="column"] {
+        flex: 1 1 0 !important;
+        min-width: 0 !important;
+    }
+}
+
+/* Use a static, stacked roadmap on narrow screens where a 3D row would clip. */
+@media (max-width: 900px) {
+    .st-key-overview_journey_cards [class*="overview_stage_"] {
+        animation: none !important;
+        transform: none !important;
+        opacity: 1 !important;
+    }
+}
+
+@media (max-width: 600px) {
+    .main .block-container {
+        padding: 1.1rem 1rem 2rem;
+    }
+    .cs-card,
+    .cs-card--muted,
+    .cs-engine-card,
+    .cs-roadmap-card {
+        padding: 1.2rem;
+        min-height: 0;
+    }
+}
+
+/* Consistent sidebar rhythm and legible button labels. */
+[data-testid="stSidebar"] .stButton > button {
+    min-height: 50px !important;
+    padding: .62rem .72rem !important;
+    font-size: 1.05rem !important;
+    line-height: 1.28 !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+}
+[data-testid="stSidebar"] [class*="sidebar_nav_"] {
+    margin-bottom: .36rem;
+}
+[data-testid="stSidebar"] [class*="career_step_"] {
+    margin-bottom: .28rem;
+}
+[data-testid="stSidebar"] .cs-nav-group-label {
+    margin-top: 1.45rem;
+    margin-bottom: .62rem;
+    font-size: .86rem;
+}
+
+/* Keep career journey fills and outlines visible after every navigation rerun. */
+[data-testid="stSidebar"] [class*="sidebar_nav_overview"] [data-testid^="stBaseButton"] {
+    min-height: 50px !important;
+    padding: .62rem .72rem !important;
+    background: var(--cs-sidebar-active-bg) !important;
+    border: 1px solid #14B8A6 !important;
+    border-radius: 8px !important;
+    color: var(--cs-sidebar-active-text) !important;
+    -webkit-text-fill-color: var(--cs-sidebar-active-text) !important;
+    font-size: 1.05rem !important;
+}
+[data-testid="stSidebar"] [class*="sidebar_nav_overview"] [data-testid^="stBaseButton"]:hover,
+[data-testid="stSidebar"] [class*="sidebar_nav_overview"] [data-testid^="stBaseButton"]:active,
+[data-testid="stSidebar"] [class*="sidebar_nav_overview"] [data-testid^="stBaseButton"]:focus {
+    background: var(--cs-sidebar-active-bg) !important;
+    border-color: #14B8A6 !important;
+    color: var(--cs-sidebar-active-text) !important;
+    -webkit-text-fill-color: var(--cs-sidebar-active-text) !important;
+}
+[data-testid="stSidebar"] [class*="sidebar_nav_overview"] [data-testid^="stBaseButton"] span,
+[data-testid="stSidebar"] [class*="sidebar_nav_overview"] [data-testid^="stBaseButton"] p {
+    color: inherit !important;
+    -webkit-text-fill-color: inherit !important;
+}
+[data-testid="stSidebar"] [class*="career_step_"] [data-testid="stBaseButton-primary"] {
+    background: var(--cs-sidebar-active-bg) !important;
+    border: 1px solid #14B8A6 !important;
+    border-radius: 8px !important;
+    color: var(--cs-sidebar-active-text) !important;
+    -webkit-text-fill-color: var(--cs-sidebar-active-text) !important;
+}
+[data-testid="stSidebar"] [class*="career_step_"] [data-testid="stBaseButton-secondary"] {
+    background: transparent !important;
+    border: 1px solid #475569 !important;
+    border-radius: 8px !important;
+    color: var(--cs-sidebar-text) !important;
+    -webkit-text-fill-color: var(--cs-sidebar-text) !important;
+}
+[data-testid="stSidebar"] [class*="career_step_"] [data-testid^="stBaseButton"] p,
+[data-testid="stSidebar"] [class*="career_step_"] [data-testid^="stBaseButton"] span {
+    color: inherit !important;
+    -webkit-text-fill-color: inherit !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+}
+
+/* The clear action is visible at rest and remains legible during interaction. */
+[data-testid="stSidebar"] [class*="sidebar_clear_resume"] [data-testid^="stBaseButton"] {
+    width: 100% !important;
+    min-height: 46px !important;
+    padding: .6rem .75rem !important;
+    background: #3B2C34 !important;
+    border: 1px solid #8B5365 !important;
+    border-radius: 8px !important;
+    color: #FECACA !important;
+    -webkit-text-fill-color: #FECACA !important;
+    font-size: 1rem !important;
+    font-weight: 600 !important;
+    white-space: normal !important;
+}
+[data-testid="stSidebar"] [class*="sidebar_clear_resume"] [data-testid^="stBaseButton"]:hover,
+[data-testid="stSidebar"] [class*="sidebar_clear_resume"] [data-testid^="stBaseButton"]:active,
+[data-testid="stSidebar"] [class*="sidebar_clear_resume"] [data-testid^="stBaseButton"]:focus {
+    background: #3B2C34 !important;
+    border-color: #8B5365 !important;
+    color: #FECACA !important;
+    -webkit-text-fill-color: #FECACA !important;
+}
+[data-testid="stSidebar"] [class*="sidebar_clear_resume"] [data-testid^="stBaseButton"] span,
+[data-testid="stSidebar"] [class*="sidebar_clear_resume"] [data-testid^="stBaseButton"] p {
+    color: inherit !important;
+    -webkit-text-fill-color: inherit !important;
+}
+
+/* Give main-page controls room for larger text without clipping. */
+.main .stButton > button,
+.main [data-testid="stFormSubmitButton"] button {
+    min-height: 48px;
+    padding: .68rem .95rem;
+    font-size: 1.08rem;
+    line-height: 1.3;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.main [data-testid="stWidgetLabel"] p,
+.main .stMarkdown p,
+.main .stCaption,
+.main label {
+    font-size: 1.2rem;
+    line-height: 1.45;
+}
+@media (max-width: 700px) {
+    .main .block-container {
+        padding: 1.25rem 1rem 2rem;
+        font-size: 1.08rem;
+    }
 }

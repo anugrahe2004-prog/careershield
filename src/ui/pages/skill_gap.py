@@ -85,5 +85,20 @@ def render_skill_gap_page() -> None:
         fig.update_layout(barmode="group", xaxis_title="Skill category", yaxis_title="Skill count")
         st.subheader("Coverage by category")
         st.plotly_chart(apply_plotly_theme(fig, height=330), width="stretch")
-    with st.expander("Detailed skill breakdown"):
-        st.write({"Required skills detected": job_skills, "Resume skills detected": resume_skills})
+    with st.expander("Detailed skill breakdown", expanded=False):
+        st.caption("Skills grouped by category. ‘Not detected’ refers only to the resume text.")
+        detail_categories = sorted(set(job_cats) | set(resume_cats))
+        if not detail_categories:
+            st.info("No skills from the current vocabulary were detected in either text.")
+        for category in detail_categories:
+            required = job_cats.get(category, [])
+            detected = resume_cats.get(category, [])
+            with st.container(border=True):
+                st.markdown(f"**{category}**")
+                target_col, resume_col = st.columns(2, gap="large")
+                with target_col:
+                    st.caption(f"In target role · {len(required)}")
+                    render_skill_pills(required, "accent", "No skills detected in this category")
+                with resume_col:
+                    st.caption(f"Detected in resume · {len(detected)}")
+                    render_skill_pills(detected, "matched", "None detected in this category")

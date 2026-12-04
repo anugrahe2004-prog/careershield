@@ -8,3 +8,10 @@ font = "sans serif"
 
 [browser]
 gatherUsageStats = false
+
+[server]
+# Transformers exposes lazy optional image-processing modules. Streamlit's
+# development file watcher imports them while scanning paths, which emits
+# irrelevant missing-torchvision traces for this text-only NLP application.
+# Restart Streamlit after editing source files while this is disabled.
+fileWatcherType = "none"

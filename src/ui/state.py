@@ -45,6 +45,7 @@ def init_session_state() -> None:
         "active_page": "overview",
         "selected_job_id": None,
         "jobs_page_num": 1,
+        "jobs_page_query": "",
         "discover_view": "Recommended Jobs",
         "revealed_explanations": set(),
         "skill_insights_viewed": False,

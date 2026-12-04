@@ -18,7 +18,7 @@ def render_overview_page() -> None:
     with hero_copy:
         st.markdown('<div class="cs-breadcrumb">WORKSPACE / OVERVIEW</div>', unsafe_allow_html=True)
         st.markdown(
-            '<h1 class="cs-page-title" style="font-size:2.275rem;">Discover opportunities with confidence.</h1>',
+            '<h1 class="cs-page-title">Discover opportunities with confidence.</h1>',
             unsafe_allow_html=True,
         )
         st.markdown(
