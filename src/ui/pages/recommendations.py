@@ -167,8 +167,8 @@ def render_recommendations_page() -> None:
         render_skill_pills(list(row.get("matched_skills") or []), "matched", "No matched vocabulary skills", 8)
         st.markdown("**Not detected in resume**")
         render_skill_pills(list(row.get("missing_skills") or []), "missing", "No additional vocabulary skills identified", 8)
-        with st.expander("Job description"):
-            st.write(str(row.get("description") or "Description unavailable"))
+        st.markdown("### Job description")
+        st.write(str(row.get("description") or "Description unavailable"))
         rid = _job_id(row)
         if rid not in st.session_state["revealed_explanations"]:
             if st.button("Explain predicted risk", icon=":material/manage_search:", key=f"explain_{rid}"):
